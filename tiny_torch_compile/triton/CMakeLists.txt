@@ -104,9 +104,13 @@ target_include_directories(mini_triton PRIVATE
 
 target_sources(mini_triton PRIVATE
     lib/Conversion/LowerToGPU.cpp
+    lib/Conversion/LowerToLLVM.cpp
 )
 
 target_link_libraries(mini_triton PRIVATE
+    MLIRArithDialect
+    MLIRGPUDialect
+    MLIRLLVMDialect
     MLIRTransformUtils
     MLIRPass
 )
