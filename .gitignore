@@ -1,4 +1,6 @@
 __pycache__/
 *.py[cod]
+# Generated build directories
+build/
 # Local VS Code settings
 /.vscode/

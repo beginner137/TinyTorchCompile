@@ -14,6 +14,7 @@ namespace mini_triton
         GPUVendor vendor;
         unsigned warpSize;
         unsigned numWarps;
+        unsigned sizePerThread = 0; // Zero preserves the original vendor default.
     };
 
 }

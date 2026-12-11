@@ -118,6 +118,10 @@ target_link_libraries(mini_triton PRIVATE
 
 add_executable(mini-triton-opt
     tools/mini-triton-opt.cpp
+    lib/MiniTritonDialect.cpp
+    lib/MiniTritonTypes.cpp
+    lib/MiniTritonOps.cpp
+    lib/Conversion/LowerToGPU.cpp
     lib/MiniTritonGPUDialect.cpp
     lib/MiniTritonGPUOps.cpp
     lib/Conversion/LowerToLLVM.cpp)
@@ -132,6 +136,13 @@ target_link_libraries(mini-triton-opt PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME python_frontend COMMAND ${CMAKE_COMMAND} -E env
+        "MINI_TRITON_OPT=$<TARGET_FILE:mini-triton-opt>"
+        "LLVM_BIN=${LLVM_TOOLS_BINARY_DIR}"
+        ${Python3_EXECUTABLE} -m unittest tiny_torch_compile.triton.tests.test_python_frontend -v)
+    set_tests_properties(python_frontend PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
     add_test(NAME lower_to_llvm COMMAND ${CMAKE_COMMAND}
         -DOPT=$<TARGET_FILE:mini-triton-opt>
         -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/make_range.mlir

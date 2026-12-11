@@ -8,6 +8,9 @@ require LLVM/MLIR.
 ## Layout
 
 ```text
+mini_triton/            # Public @jit API and compile-only language markers
+examples/
+    mini_triton_make_range.py # Python AST -> NVIDIA device-function PTX
 tiny_torch_compile/      # Implementation
     ir.py               # Shared graph, nodes, and operations
     proxy.py            # Symbolic tensor operations
@@ -20,14 +23,14 @@ tiny_torch_compile/      # Implementation
         lowering.py    # Lower graph nodes to pointwise operations
         scheduler.py   # Sort operations, check legality, and fuse
         codegen.py     # Generate Python and Triton source
-    triton/             # Mini Triton compiler scaffold
+    triton/             # MiniTriton compiler
         frontend/       # Python AST parsing
         compiler/       # Python compilation orchestration
         include/        # C++ IR definitions
         lib/
-            Dialect/    # MiniTTIR and MiniTTGIR
-            Transforms/ # Optimization passes
+            MiniTriton*.cpp # MiniTTIR and MiniTTGIR dialect implementations
             Conversion/ # Lowering to LLVM
+        tools/          # mini-triton-opt and NVIDIA pipeline driver
         tests/          # Mini Triton tests
 tests/
     test_ir.py          # Manual and proxy graph construction
@@ -38,6 +41,61 @@ tests/
 The shared IR stays at the package level so `inductor/` can consume graphs
 produced by `dynamo/`. MiniInductor supports 1D pointwise addition and
 multiplication with scalar constants.
+
+MiniTriton also compiles a restricted Python function through MiniTTIR,
+MiniTTGIR, LLVM/NVVM, and LLVM IR into NVIDIA `sm_80` PTX without a physical GPU.
+See [the Python frontend walkthrough](tiny_torch_compile/triton/tests/python-frontend.md)
+for build/run commands, the public API, updated compiler tree, AST dump, every
+generated IR stage, and supported syntax/layouts.
+
+## Compile Python to NVIDIA PTX
+
+Run from the **repository root**, not from `tiny_torch_compile/triton`:
+
+```bash
+cd /path/to/TinyTorchCompile
+cmake --build tiny_torch_compile/triton/build
+python3.11 -m examples.mini_triton_make_range
+```
+
+Replace `/path/to/TinyTorchCompile` with your checkout directory and run each
+command separately. These commands assume the CMake build is already configured
+and LLVM tools are on `PATH` (or `LLVM_BIN` points to their directory). For initial
+CMake configuration, see the [build instructions](tiny_torch_compile/triton/tests/python-frontend.md#build-and-run).
+
+The example uses this API:
+
+```python
+from mini_triton import jit
+import mini_triton.language as tl
+
+@jit
+def make_range():
+    return tl.arange(0, 64)
+
+result = make_range.compile(target="sm_80", size_per_thread=2)
+print(result.ptx)
+```
+
+The printed PTX is generated from the Python source through the complete
+implemented compilation path:
+
+```text
+Python source → AST → MiniTTIR → MiniTTGIR → per-thread GPU/Arith/LLVM MLIR
+              → LLVM/NVVM MLIR → native LLVM IR → NVIDIA sm_80 PTX
+```
+
+`@jit` captures the function without executing its body. Compilation reuses our
+C++ lowering passes and standard MLIR/LLVM tools; it does not call real Triton.
+Inspect each stage through `result.ttir`, `result.ttgir`, `result.thread_ir`,
+`result.nvvm`, `result.llvm_ir`, and `result.ptx`.
+
+The 64-element range uses one full 32-thread NVIDIA warp with two elements per
+thread. The output is a device function returning two integers per thread,
+not a launchable kernel. No physical NVIDIA GPU is required to generate PTX;
+GPU execution and runtime launching are not implemented. This minimal frontend
+currently supports a single returned `tl.arange` tensor with the documented
+syntax and blocked-layout constraints.
 
 ## Running tests
 

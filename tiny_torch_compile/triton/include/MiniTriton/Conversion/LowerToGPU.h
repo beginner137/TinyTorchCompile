@@ -10,4 +10,5 @@ namespace mini_triton
 {
     mlir::LogicalResult lowerToGPU(mlir::ModuleOp module, TargetInfo target);
     std::unique_ptr<mlir::Pass> createLowerToGPUPass(TargetInfo target);
+    void registerLowerToGPUPass();
 }

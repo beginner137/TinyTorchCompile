@@ -13,7 +13,7 @@ python3 tools/lower-make-range-nvidia.py
 
 Set `LLVM_BIN` to select a different LLVM installation. An existing configured
 `build` directory is required. Generated artifacts go into ignored `build/nvidia`.
-The script prints the commands and every intermediate file, and verifies the
+The script prints every intermediate file, and verifies the
 LLVM IR, the device-function ABI, and the PTX target.
 
 ## Exact tool commands from this run
@@ -57,7 +57,10 @@ the enclosing module directly succeeds but omits the nested device function in
 this tool version. The extraction and explicit output checks avoid that trap.
 The two packaging steps only change module wrappers, leaving the function body
 unchanged. Their deliberately fixture-specific implementation is in
-[`tools/lower-make-range-nvidia.py`](../tools/lower-make-range-nvidia.py).
+[`compiler/backend.py`](../compiler/backend.py), shared with the Python AST frontend.
+The standalone [`tools/lower-make-range-nvidia.py`](../tools/lower-make-range-nvidia.py)
+now calls that backend. The captured file-based commands below are equivalent
+to the shared backend's stdin/stdout subprocess pipeline.
 
 The original contract still applies: callers use a 1D block of 128 threads.
 Each thread `t` returns `{2*t, 2*t+1}`. No launch, host stub, memory store, or

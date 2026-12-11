@@ -1,5 +1,9 @@
 # MiniTriton tests
 
+The [Python frontend walkthrough](python-frontend.md) contains the `@jit` API,
+build/run commands, AST dump, and all IR stages from Python source to `sm_80`
+PTX. Its end-to-end tests are included in CTest as `python_frontend`.
+
 From the repository root:
 
 ```bash
