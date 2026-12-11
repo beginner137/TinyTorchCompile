@@ -22,6 +22,42 @@ cmake --build tiny_torch_compile/triton/build --target blocked_layout_test
 ctest --test-dir tiny_torch_compile/triton/build -R '^blocked_layout$' --output-on-failure
 ```
 
+## TTGIR-to-LLVM range lowering
+
+From `tiny_torch_compile/triton`:
+
+```bash
+cmake --build build
+build/mini-triton-opt --mini-gpu-to-llvm tests/make_range.mlir
+ctest --test-dir build --output-on-failure
+```
+
+The registered `mini-gpu-to-llvm` pass currently lowers only
+`mini_gpu.make_range`. It accepts static 1D `i32` tensors with a blocked
+encoding and exactly `sizePerThread * threadsPerWarp * warpsPerCTA` elements.
+All layout factors must be positive and their product must fit signed `i32`.
+The range must start at zero and end at the tensor length; the operation's
+`num_warps` and `elements_per_lane` attributes must agree with the encoding.
+Unsupported tensor types, ranges, and other TTGIR operations fail conversion.
+
+Each tensor becomes an LLVM literal struct with `sizePerThread` `i32` fields.
+Thread `t` computes field `s` as `t * sizePerThread + s`, using the existing
+indexing and packing helpers. The caller must launch a 1D block with
+`blockDim = (threadsPerWarp * warpsPerCTA, 1, 1)`; this pass does not create
+or validate launches. For `blocked<2, 32, 4>`, 128 threads collectively cover
+256 elements, and each thread returns `!llvm.struct<(i32, i32)>`.
+
+Function signatures and returns are converted together so returned tensors
+remain well typed. GPU, Arith, and LLVM operations with legal operand/result
+types remain in the output. This is intermediate MLIR, not executable LLVM IR;
+GPU intrinsic, arithmetic, and function-to-LLVM lowering are future steps.
+Calls and other function control flow are outside this minimal pass.
+
+`LowerToLLVMTest.cmake` checks the generated indices and packing, reparses the
+output, and checks rejection of short/long/dynamic/multidimensional shapes,
+unsupported element types, missing/zero/overflowing layouts, invalid range
+bounds, conflicting attributes, and `mini_gpu.splat`.
+
 ## TTIR contracts
 
 - `!mini.ptr<T>` points to an integer or floating-point scalar `T`.

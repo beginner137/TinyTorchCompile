@@ -111,12 +111,32 @@ target_link_libraries(mini_triton PRIVATE
     MLIRArithDialect
     MLIRGPUDialect
     MLIRLLVMDialect
+    MLIRFuncTransforms
     MLIRTransformUtils
     MLIRPass
 )
 
+add_executable(mini-triton-opt
+    tools/mini-triton-opt.cpp
+    lib/MiniTritonGPUDialect.cpp
+    lib/MiniTritonGPUOps.cpp
+    lib/Conversion/LowerToLLVM.cpp)
+add_dependencies(mini-triton-opt MiniTritonIncGen)
+target_include_directories(mini-triton-opt PRIVATE
+    ${MINI_TRITON_GENERATED_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${MLIR_INCLUDE_DIRS} ${LLVM_INCLUDE_DIRS})
+target_link_libraries(mini-triton-opt PRIVATE
+    MLIROptLib MLIRFuncTransforms MLIRTransformUtils MLIRPass
+    MLIRArithDialect MLIRGPUDialect MLIRLLVMDialect MLIRFuncDialect)
+
 include(CTest)
 if(BUILD_TESTING)
+    add_test(NAME lower_to_llvm COMMAND ${CMAKE_COMMAND}
+        -DOPT=$<TARGET_FILE:mini-triton-opt>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/make_range.mlir
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/LowerToLLVMTest.cmake)
     add_executable(mini_ttir_tests
         tests/TTIROpsTest.cpp
         lib/MiniTritonDialect.cpp
