@@ -58,6 +58,20 @@ output, and checks rejection of short/long/dynamic/multidimensional shapes,
 unsupported element types, missing/zero/overflowing layouts, invalid range
 bounds, conflicting attributes, and `mini_gpu.splat`.
 
+## NVIDIA device-function pipeline
+
+With the installed LLVM tools on `PATH`, run from `tiny_torch_compile/triton`:
+
+```bash
+python3 tools/lower-make-range-nvidia.py
+```
+
+This runs the existing MiniTriton pass, standard MLIR conversions including
+`convert-gpu-to-nvvm`, LLVM IR translation, and NVPTX code generation for `sm_80`.
+It preserves the struct return and emits a device function rather than a kernel.
+See [the NVIDIA walkthrough](nvidia-pipeline.md) for exact commands, all generated
+IR stages, module packaging requirements, and validation details.
+
 ## TTIR contracts
 
 - `!mini.ptr<T>` points to an integer or floating-point scalar `T`.
